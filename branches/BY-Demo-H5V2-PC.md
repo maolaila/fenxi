@@ -6,7 +6,7 @@
 - 归属/配置：纯前端写死逻辑，与后端接口、后台配置、control.js、资源仓库无关。证据：本地起线上同一 H5 包（`app.cd948a45.js` 与公网 SHA256 一致）录制登录过程，验证成功后 `<html>` 仍挂 `aliyun-captcha-lock`（`touch-action:none`），触屏整页无法拖动；原因是 `destroyAliyunCaptcha()` 调 SDK `destroyCaptcha()` 时 SDK 会同步再回调 `getInstance`，旧代码当成弹窗再次打开并重新加锁（另有 setTimeout/rAF 延迟补锁），之后无人解锁。用户点 X 关闭的路径正常。PC 无此触摸锁，不受影响。
 - 改动 `f8e51d6a1bf3614566de7cd4f1eda7221fe79c1d`：`h5-v2/src/utils/aliyunCaptcha.js` 验证结束（settled）后忽略 `getInstance`；无进行中验证时 `bindTouchLock` 不加锁；`destroyAliyunCaptcha` 结束后再清一次状态与锁。新增 `h5-v2/tests/aliyunCaptchaTouchUnlock.test.js`（成功/失败/关闭/再次打开四例，旧代码成功例失败）。
 - 验证/发布：Node v14.21.3 + Vue 2.5.21 全部 20 个 H5 测试通过；隔离副本 `output/demo-captcha-unlock-f8e51d6a1` 构建，`chunk-vendors` 与线上原包一致（Vue 2.5.21）。本地浏览器用打包代码 + 按实录行为的 SDK 替身对比：旧包成功后锁残留、新包解锁。已备份发布 H5（`wap/_rollback_before_f8e51d6a1_20261204-162625`；发布脚本因 index.html 换行符逐字比对报"核对失败"，实际公网 index 内容一致），公网 H5 入口 `app.5f70d53a.js`，245 个 JS/CSS 与构建 SHA256 全部一致。用户 2026-12-04 iPhone Safari 真机实测：登录后首页可正常滑动。
-- 其他分支：6688（`BY8315-6688-h5`）无触摸锁、不会滑不动，已移植"忽略重复回调"部分并推送 `51e910bc7`（未发布），见[商户地图](BY8315-6688-h5.md)。H5 `aliyunCaptcha.js` 含同一触摸锁代码的其他商户分支（BY8315-6688 旧分支及 8301/8316/8317/8318/8319/8320/8321/8351/8357/8358/8360~8368、81007、8365-ydsj 等）可能同样受影响，均未同步，待确认后逐个移植。
+- 其他分支：6688（`BY8315-6688-h5`）无触摸锁、不会滑不动，已移植"忽略重复回调"部分并推送 `51e910bc7`（运维 12-04 告知已发布），见[商户地图](BY8315-6688-h5.md)。H5 `aliyunCaptcha.js` 含同一触摸锁代码的其他商户分支（BY8315-6688 旧分支及 8301/8316/8317/8318/8319/8320/8321/8351/8357/8358/8360~8368、81007、8365-ydsj 等）可能同样受影响，均未同步，待确认后逐个移植。
 
 ## 2026-11-30 PC 私聊窗口右键"解除禁言"（已推送、PC 已发布）
 
