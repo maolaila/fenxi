@@ -154,3 +154,15 @@
 - 未覆盖：提现等场景输错资金密码是否也返回 207 未确认，未改动；如现场仍跳维护页需提供抓包。
 - 验证：Node v14.21.3 下模板编译（模板未改）、脚本解析、axios 0.17.1 自定义 config 透传 mock（带标记 207 不跳、未带标记仍跳）及 `git diff --check` 通过。未整站构建、未真实账号复现；商户生产发布由发布负责人处理。
 - 代码 `aef6485d5164c8aa51b96a8098c0072842480e86` 已推送 origin/BY8321-AOK，远端 SHA 与本地一致。
+
+
+## 2026-12-06 H5 更换主题色后刷新模板丢失
+
+- 现象：线上 okw0.com 的 control.js 中 `pageTemplate` 仅 temp/temp1/temp7，temp1（彩票，index 2）为 selected 默认，`isShowSwitchTemplate=false`。用户在 个人中心-设置-更换主题 选颜色（如玫瑰红）后刷新，首页变成默认 vHome，快三投注页 `.vLayout2 .ksans` 绿底（`buy_lottery.vue`）消失变白。
+- 前后端归属：纯前端本地存储缺字段，不涉及接口。首次进站 localStorage 无主题，`App.vue` mounted 的 `changTemplate` 因同模板直接 return 不写存储；`h5-v2/src/store/modules/theme.js` 的 `changTheme` 只把 `{...存储, ...颜色}` 写入，结果只有 primaryName/primaryColor/isDark/linearGradient，没有 key/name/index。刷新后 `getCurrentTemplate()` 把它当 pageTemplate，index 为空走默认版面；`App.vue` 按 name 匹配补救也因 name 为空失效；`utils/less.js` 的 `less_init` 在无 key 时使用 selected 模板颜色，用户所选颜色在 CSS 里也丢失。
+- 后台可配置结论：control.js 配置本身正确（temp1 selected），不是 control.js/后台配置问题，未改资源仓库 control.js。
+- 修复（仅 h5-v2，PC 未改）：`changTheme` 合并时先带入当前 `state.pageTemplate`（安全兜底 `{}`），存储含 key/name/index；`getCurrentTemplate()` 在存储主题既无 key 也无 name 时与 selected 模板合并（判断不用 index，经典模板 temp 无 index 不被误判），已存坏数据的老用户刷新即恢复版面；`less_init` 无 key 时仍用 selected 模板 key，颜色变量用 `{...selected, ...存储主题}` 保留用户颜色。`changTemplate` 其他逻辑不变。
+- 影响文件：`h5-v2/src/store/modules/theme.js`、`h5-v2/src/utils/less.js`、新增 `h5-v2/test/regression/theme-template-storage.regression.js`。
+- 验证：专用 Node v14.21.3 运行定向回归 6 个场景全部通过（无存储首次进站行为不变；首次选色存储 key=temp1/index=2/name；选色后刷新 index 2 且颜色保留；老坏数据刷新恢复 index 2、less 颜色保留、再换色补齐字段；经典 temp 选色不误判；已存 temp7 保持）。同脚本对改动前代码在“首次选色”场景失败，确认复现。@babel/parser 7.22.7 解析与 babel-core 6.26.3（preset-env + object-rest-spread）转译通过，`git diff --check` 通过。改动为纯 JS store/工具逻辑，未使用 Vue API。未整站构建、未真机/线上复验。
+- 代码提交 `97bf37f690e4704ce88d854c32c3a1d87dbc8612` 已推送 origin/BY8321-AOK，`git ls-remote` 与本地 HEAD 一致。商户生产发布由发布负责人处理，发布后需实机复验选色+刷新。
+- 演示站 `BY-Demo-H5V2-PC` 的 `changTheme`、`getCurrentTemplate` 与 `less_init` 无 key 回退写法相同（演示站另有 temp8/temp9/经典罂粟红迁移逻辑），本次未改演示站。
